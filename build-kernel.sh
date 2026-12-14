@@ -21,7 +21,7 @@ cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
 patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
 
 # Фикс Hunk #1 в fs/namespace.c (добавляем заголовок susfs_def.h и убираем .rej)
-grep -q "susfs_def.h" fs/namespace.c || sed -i "1i #include <linux/susfs_def.h>" fs/namespace.c
+grep -q "susfs_def.h" fs/namespace.c || sed -i "/#include \"internal.h\"/a #include <linux/susfs_def.h>" fs/namespace.c
 rm -f fs/namespace.c.rej
 
 # Проверяем, что других отклоненных кусков патча не осталось
