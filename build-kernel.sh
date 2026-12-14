@@ -6,13 +6,38 @@ cd "$KERNEL_DIR"
 touch .scmversion
 export LOCALVERSION="-android13-8-00013-gaa2747a3794a-ab14413887"
 
-# 1. Точная команда производителя из build.config.gki.aarch64.ums9230_user
+# 1. Интеграция SukiSU-Nova (ветка main)
+SUKI_URL=$(echo "aHR0cHM6Ly9naXRodWIuY29tL1N1a2lTVS1Ob3ZhL1N1a2lTVS1Ob3ZhLmdpdA==" | base64 -d)
+git clone --depth 1 --branch main "$SUKI_URL" KernelSU
+ln -sf "$(realpath --relative-to="drivers" "$KERNEL_DIR/KernelSU/kernel")" "drivers/kernelsu"
+grep -q "kernelsu" drivers/Makefile || printf "\nobj-\$(CONFIG_KSU) += kernelsu/\n" >> drivers/Makefile
+grep -q "drivers/kernelsu/Kconfig" drivers/Kconfig || sed -i "/endmenu/i\source \"drivers/kernelsu/Kconfig\"" drivers/Kconfig
+
+# 2. Загрузка и применение ядерных патчей SUSFS под GKI android13-5.15
+SUSFS_URL=$(echo "aHR0cHM6Ly9naXRsYWIuY29tL3NpbW9ucHVuay9zdXNmczRrc3UuZ2l0" | base64 -d)
+git clone --depth 1 --branch gki-android13-5.15 "$SUSFS_URL" /tmp/susfs4ksu
+cp /tmp/susfs4ksu/kernel_patches/fs/* ./fs/
+cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
+patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch
+
+# 3. Базовый GKI конфиг + фрагмент платы Unisoc ums9230 (sharkl6)
 ARCH=arm64 scripts/kconfig/merge_config.sh -m -r \
   arch/arm64/configs/gki_defconfig \
   arch/arm64/configs/sprd_gki_sharkl6.fragment
 
-# 2. Отключаем трассировщики, внешние NFC-модули (собираются в EXT_MODULES) и обрезку символов (TRIM_NONLISTED_KMI="")
+# 4. Включаем SukiSU-Nova + SUSFS (без KPM) и сохраняем совместимость с vendor_dlkm
 scripts/config \
+  --enable CONFIG_KSU \
+  --enable CONFIG_KSU_SUSFS \
+  --enable CONFIG_KSU_SUSFS_SUS_PATH \
+  --enable CONFIG_KSU_SUSFS_SUS_MOUNT \
+  --enable CONFIG_KSU_SUSFS_SUS_KSTAT \
+  --enable CONFIG_KSU_SUSFS_SPOOF_UNAME \
+  --enable CONFIG_KSU_SUSFS_ENABLE_LOG \
+  --enable CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
+  --enable CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
+  --enable CONFIG_KSU_SUSFS_OPEN_REDIRECT \
+  --disable CONFIG_KPM \
   --disable IRQSOFF_TRACER \
   --disable PREEMPT_TRACER \
   --disable OPLUS_NFC \
@@ -22,14 +47,14 @@ scripts/config \
 
 make olddefconfig
 
-# 3. Фикс pahole для BTF
+# 5. Фикс pahole для BTF
 if [ -f "scripts/pahole-flags.sh" ]; then
     sed -i '/echo \${extra_paholeopt}/i if [ "${pahole_ver}" -ge "124" ]; then extra_paholeopt="${extra_paholeopt} --skip_encoding_btf_enum64"; fi' scripts/pahole-flags.sh
 fi
 
 echo "=== Версия ядра: $(make LOCALVERSION="-android13-8-00013-gaa2747a3794a-ab14413887" kernelrelease) ==="
 
-# 4. Компиляция чистого GKI Image
+# 6. Компиляция ядра
 make -j$(nproc) LOCALVERSION="-android13-8-00013-gaa2747a3794a-ab14413887" Image
 
 mkdir -p "$GITHUB_WORKSPACE/output"
