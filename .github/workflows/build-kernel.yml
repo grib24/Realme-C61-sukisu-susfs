@@ -22,7 +22,7 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git bc bison flex build-essential libssl-dev libncurses-dev libelf-dev make gcc-aarch64-linux-gnu cpio curl unzip kmod rsync zip lz4 mkbootimg python3 python-is-python3 patch device-tree-compiler dwarves
+          sudo apt-get install -y git bc bison flex build-essential libssl-dev libncurses-dev libelf-dev make gcc-aarch64-linux-gnu cpio curl unzip kmod rsync zip lz4 mkbootimg python3 python-is-python3 patch device-tree-compiler dwarves openssl
 
       - name: Download Kernel Source
         run: |
@@ -39,7 +39,7 @@ jobs:
       - name: Build Kernel
         env:
           ARCH: "arm64"
-          LLVM: "1"
+          LLMV: "1"
           LLVM_IAS: "1"
           CROSS_COMPILE: "aarch64-linux-gnu-"
           CLANG_TRIPLE: "aarch64-linux-gnu-"
@@ -47,19 +47,13 @@ jobs:
           chmod +x $GITHUB_WORKSPACE/build-kernel.sh
           bash $GITHUB_WORKSPACE/build-kernel.sh
 
-      - name: Repack boot.img
+      - name: Pack and Sign boot.img (AOSP)
         run: |
-          if [ -f "$GITHUB_WORKSPACE/boot.img" ]; then
-            curl -fSL https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk -o /tmp/magisk.apk
-            unzip -p /tmp/magisk.apk lib/x86_64/libmagiskboot.so > /tmp/magiskboot
-            chmod +x /tmp/magiskboot
-            mkdir -p /tmp/boot_work && cd /tmp/boot_work
-            cp "$GITHUB_WORKSPACE/boot.img" boot.img
-            /tmp/magiskboot unpack boot.img
-            cp "$GITHUB_WORKSPACE/output/Image" kernel
-            /tmp/magiskboot repack boot.img
-            cp new-boot.img "$GITHUB_WORKSPACE/output/boot-clean-kernel.img"
-          fi
+          curl -fSL "https://raw.githubusercontent.com/LineageOS/android_external_avb/lineage-21.0/avbtool.py" -o /tmp/avbtool.py
+          mkbootimg --header_version 4 --kernel "$GITHUB_WORKSPACE/output/Image" --os_version 13.0.0 --os_patch_level 2025-09 -o "$GITHUB_WORKSPACE/output/boot-clean-kernel.img"
+          openssl genrsa -out /tmp/boot_key.pem 4096
+          python3 /tmp/avbtool.py add_hash_footer --image "$GITHUB_WORKSPACE/output/boot-clean-kernel.img" --partition_size 67108864 --partition_name boot --algorithm SHA256_RSA4096 --key /tmp/boot_key.pem --prop com.android.build.boot.os_version:13 --prop com.android.build.boot.security_patch:2025-09-05 --prop com.android.build.boot.fingerprint:realme/RMX3930/RE6054:13/TP1A.220624.014/T.R4T2.1793975991:user/release-keys
+          python3 /tmp/avbtool.py info_image --image "$GITHUB_WORKSPACE/output/boot-clean-kernel.img"
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
