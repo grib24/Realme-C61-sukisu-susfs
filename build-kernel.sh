@@ -13,7 +13,9 @@ scripts/config \
   --disable CONFIG_MODULE_SIG \
   --disable CONFIG_IRQSOFF_TRACER \
   --disable CONFIG_PREEMPT_TRACER \
-  --disable CONFIG_DEBUG_INFO_BTF_MODULES
+  --disable CONFIG_DEBUG_INFO_BTF_MODULES \
+  --disable CONFIG_LTO_CLANG_FULL \
+  --enable CONFIG_LTO_CLANG_THIN
 
 make olddefconfig
 
