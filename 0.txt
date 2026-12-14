@@ -1,2 +1,0 @@
-cd /mnt/h/gh-kernel
-git push -u -f origin main
