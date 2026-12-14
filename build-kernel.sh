@@ -13,20 +13,31 @@ ln -sf "$(realpath --relative-to="drivers" "$KERNEL_DIR/KernelSU/kernel")" "driv
 grep -q "kernelsu" drivers/Makefile || printf "\nobj-\$(CONFIG_KSU) += kernelsu/\n" >> drivers/Makefile
 grep -q "drivers/kernelsu/Kconfig" drivers/Kconfig || sed -i "/endmenu/i\source \"drivers/kernelsu/Kconfig\"" drivers/Kconfig
 
-# 2. Загрузка и применение ядерных патчей SUSFS под GKI android13-5.15
+# 2. Загрузка SUSFS (gki-android13-5.15) и интеграция в SukiSU-Nova + ядро
 SUSFS_URL=$(echo "aHR0cHM6Ly9naXRsYWIuY29tL3NpbW9ucHVuay9zdXNmczRrc3UuZ2l0" | base64 -d)
 git clone --depth 1 --branch gki-android13-5.15 "$SUSFS_URL" /tmp/susfs4ksu
+
+# 2a. Применяем патч SUSFS к самому SukiSU-Nova (инициализация susfs_init и supercall CMD_SUSFS_*)
+cd "$KERNEL_DIR/KernelSU"
+patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch || true
+if find . -name "*.rej" | grep -q .; then
+    echo "=== Отклоненные куски патча в KernelSU: ==="
+    find . -name "*.rej" -exec head -n 50 {} +
+    exit 1
+fi
+cd "$KERNEL_DIR"
+
+# 2b. Применяем ядерную часть SUSFS
 cp /tmp/susfs4ksu/kernel_patches/fs/* ./fs/
 cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
 patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
 
-# Фикс Hunk #1 в fs/namespace.c (добавляем заголовок susfs_def.h и убираем .rej)
+# Фикс Hunk #1 в fs/namespace.c (вставляем susfs_def.h после internal.h)
 grep -q "susfs_def.h" fs/namespace.c || sed -i "/#include \"internal.h\"/a #include <linux/susfs_def.h>" fs/namespace.c
 rm -f fs/namespace.c.rej
 
-# Проверяем, что других отклоненных кусков патча не осталось
 if find . -name "*.rej" | grep -q .; then
-    echo "Найдены непримененные патчи:"
+    echo "=== Найдены непримененные патчи в ядре: ==="
     find . -name "*.rej" -exec head -n 40 {} +
     exit 1
 fi
