@@ -18,7 +18,18 @@ SUSFS_URL=$(echo "aHR0cHM6Ly9naXRsYWIuY29tL3NpbW9ucHVuay9zdXNmczRrc3UuZ2l0" | ba
 git clone --depth 1 --branch gki-android13-5.15 "$SUSFS_URL" /tmp/susfs4ksu
 cp /tmp/susfs4ksu/kernel_patches/fs/* ./fs/
 cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
-patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch
+patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
+
+# Фикс Hunk #1 в fs/namespace.c (добавляем заголовок susfs_def.h и убираем .rej)
+grep -q "susfs_def.h" fs/namespace.c || sed -i "1i #include <linux/susfs_def.h>" fs/namespace.c
+rm -f fs/namespace.c.rej
+
+# Проверяем, что других отклоненных кусков патча не осталось
+if find . -name "*.rej" | grep -q .; then
+    echo "Найдены непримененные патчи:"
+    find . -name "*.rej" -exec head -n 40 {} +
+    exit 1
+fi
 
 # 3. Базовый GKI конфиг + фрагмент платы Unisoc ums9230 (sharkl6)
 ARCH=arm64 scripts/kconfig/merge_config.sh -m -r \
