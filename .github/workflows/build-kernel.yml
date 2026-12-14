@@ -1,0 +1,68 @@
+name: Build Clean Realme Kernel
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get clean
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git bc bison flex build-essential libssl-dev libncurses-dev libelf-dev make gcc-aarch64-linux-gnu cpio curl unzip kmod rsync zip lz4 mkbootimg python3 python-is-python3 patch device-tree-compiler dwarves
+
+      - name: Download Kernel Source
+        run: |
+          mkdir -p $RUNNER_TEMP/k
+          curl -Lo /tmp/k.zip https://github.com/realme-kernel-opensource/realme_C61-C63-Note_60-Note_60x-NARZO_N63-AndroidB-kernel-source/archive/refs/heads/master.zip
+          unzip -q /tmp/k.zip -d $RUNNER_TEMP/k
+          echo "KERNEL_DIR=$RUNNER_TEMP/k/realme_C61-C63-Note_60-Note_60x-NARZO_N63-AndroidB-kernel-source-master" >> $GITHUB_ENV
+
+      - name: Download Clang
+        run: |
+          git clone --depth 1 --single-branch --branch android-13.0.0_r3 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 $RUNNER_TEMP/clang
+          echo "$RUNNER_TEMP/clang/clang-r450784d/bin" >> $GITHUB_PATH
+
+      - name: Build Kernel
+        env:
+          ARCH: "arm64"
+          LLVM: "1"
+          LLVM_IAS: "1"
+          CROSS_COMPILE: "aarch64-linux-gnu-"
+          CLANG_TRIPLE: "aarch64-linux-gnu-"
+        run: |
+          chmod +x $GITHUB_WORKSPACE/build-kernel.sh
+          bash $GITHUB_WORKSPACE/build-kernel.sh
+
+      - name: Repack boot.img
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/boot.img" ]; then
+            curl -fSL https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk -o /tmp/magisk.apk
+            unzip -p /tmp/magisk.apk lib/x86_64/libmagiskboot.so > /tmp/magiskboot
+            chmod +x /tmp/magiskboot
+            mkdir -p /tmp/boot_work && cd /tmp/boot_work
+            cp "$GITHUB_WORKSPACE/boot.img" boot.img
+            /tmp/magiskboot unpack boot.img
+            cp "$GITHUB_WORKSPACE/output/Image" kernel
+            /tmp/magiskboot repack boot.img
+            cp new-boot.img "$GITHUB_WORKSPACE/output/boot-clean-kernel.img"
+          fi
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: realme-c61-clean-kernel
+          path: |
+            ${{ github.workspace }}/output/
+            ${{ github.workspace }}/build.log
