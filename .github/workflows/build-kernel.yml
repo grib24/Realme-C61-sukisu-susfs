@@ -50,7 +50,8 @@ jobs:
       - name: Pack and Sign boot.img (AOSP)
         run: |
           curl -fSL "https://raw.githubusercontent.com/LineageOS/android_external_avb/lineage-21.0/avbtool.py" -o /tmp/avbtool.py
-          mkbootimg --header_version 4 --kernel "$GITHUB_WORKSPACE/output/Image" --os_version 13.0.0 --os_patch_level 2025-09 -o "$GITHUB_WORKSPACE/output/boot-clean-kernel.img"
+          curl -fSL "https://githubusercontent.com" -o /tmp/mkbootimg.py
+          python3 /tmp/mkbootimg.py --header_version 4 --kernel "$GITHUB_WORKSPACE/output/Image" --os_version 13.0.0 --os_patch_level 2025-09 -o "$GITHUB_WORKSPACE/output/boot-clean-kernel.img"
           openssl genrsa -out /tmp/boot_key.pem 4096
           python3 /tmp/avbtool.py add_hash_footer --image "$GITHUB_WORKSPACE/output/boot-clean-kernel.img" --partition_size 67108864 --partition_name boot --algorithm SHA256_RSA4096 --key /tmp/boot_key.pem --prop com.android.build.boot.os_version:13 --prop com.android.build.boot.security_patch:2025-09-05 --prop com.android.build.boot.fingerprint:realme/RMX3930/RE6054:13/TP1A.220624.014/T.R4T2.1793975991:user/release-keys
           python3 /tmp/avbtool.py info_image --image "$GITHUB_WORKSPACE/output/boot-clean-kernel.img"
