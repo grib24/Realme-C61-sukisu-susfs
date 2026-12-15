@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
 exec > >(tee -a "$GITHUB_WORKSPACE/build.log") 2>&1
+trap 'rc=$?; if [ $rc -ne 0 ]; then echo "=== ОШИБКИ СБОРКИ (ИЗ build.log): ==="; grep -n -C 5 "error:" "$GITHUB_WORKSPACE/build.log" | tail -n 60 || true; fi' EXIT
 
 cd "$KERNEL_DIR"
 touch .scmversion
