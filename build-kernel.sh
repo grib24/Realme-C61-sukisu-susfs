@@ -23,6 +23,7 @@ patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13
 # Фикс Hunk #1 в fs/namespace.c (вставляем susfs_def.h после internal.h)
 grep -q "susfs_def.h" fs/namespace.c || sed -i "/#include \"internal.h\"/a #include <linux/susfs_def.h>" fs/namespace.c
 rm -f fs/namespace.c.rej
+grep -q "susfs_def.h" fs/proc/task_mmu.c || sed -i "1i #include <linux/susfs_def.h>" fs/proc/task_mmu.c
 
 if find . -name "*.rej" | grep -q .; then
     echo "=== Найдены непримененные патчи в ядре: ==="
@@ -41,7 +42,6 @@ ARCH=arm64 scripts/kconfig/merge_config.sh -m -r \
 # 4. Включаем SukiSU-Nova (builtin) + SUSFS v2.4.0 (без KPM) и сохраняем совместимость с vendor_dlkm
 scripts/config \
   --enable CONFIG_KSU \
-  --enable CONFIG_KSU_HACK_ARM64_BRANCH_LINK \
   --enable CONFIG_KSU_SUSFS \
   --enable CONFIG_KSU_SUSFS_SUS_PATH \
   --enable CONFIG_KSU_SUSFS_SUS_MOUNT \
