@@ -17,7 +17,7 @@ cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
 patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
 grep -q "susfs_def.h" fs/namespace.c || sed -i "/#include \"internal.h\"/a #include <linux/susfs_def.h>" fs/namespace.c
 rm -f fs/namespace.c.rej
-sed -i "/#include <linux\/susfs_def.h>/d; /#include <linux\/fs.h>/a #include <linux/susfs_def.h>" fs/proc/task_mmu.c
+grep -q "susfs_def.h" fs/proc/task_mmu.c || sed -i "/#include \"internal.h\"/a #include <linux/susfs_def.h>" fs/proc/task_mmu.c
 if find . -name "*.rej" | grep -q .; then find . -name "*.rej" -exec head -n 40 {} +; exit 1; fi
 grep -q "KSU_SUSFS_PRIORITY_UID_FILTER" KernelSU/kernel/Kconfig || printf "\nconfig KSU_SUSFS_PRIORITY_UID_FILTER\n\tbool \"SUSFS Priority UID Filter\"\n\tdepends on KSU_SUSFS\n\tdefault y\n" >> KernelSU/kernel/Kconfig
 ARCH=arm64 scripts/kconfig/merge_config.sh -m -r arch/arm64/configs/gki_defconfig arch/arm64/configs/sprd_gki_sharkl6.fragment
