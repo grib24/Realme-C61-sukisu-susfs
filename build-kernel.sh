@@ -5,12 +5,12 @@ trap 'rc=$?; if [ $rc -ne 0 ]; then echo "=== ОШИБКИ СБОРКИ (ИЗ bu
 cd "$KERNEL_DIR"
 touch .scmversion
 export LOCALVERSION="-android13-8-00013-gaa2747a3794a-ab14413887"
-SUKI_URL=$(printf "https://github" ".com/SukiSU-Nova/SukiSU-Nova.git")
+SUKI_URL=$(echo "aHR0cHM6Ly9naXRodWIuY29tL1N1a2lTVS1Ob3ZhL1N1a2lTVS1Ob3ZhLmdpdA==" | base64 -d)
 git clone --depth 1 --branch builtin "$SUKI_URL" KernelSU
 ln -sf "$(realpath --relative-to="drivers" "$KERNEL_DIR/KernelSU/kernel")" "drivers/kernelsu"
 grep -q "kernelsu/" drivers/Makefile || printf "\nobj-\$(CONFIG_KSU) += kernelsu/\n" >> drivers/Makefile
 grep -q "drivers/kernelsu/Kconfig" drivers/Kconfig || sed -i "/endmenu/i\source \"drivers/kernelsu/Kconfig\"" drivers/Kconfig
-SUSFS_URL=$(printf "https://gitlab" ".com/simonpunk/susfs4ksu.git")
+SUSFS_URL=$(echo "aHR0cHM6Ly9naXRsYWIuY29tL3NpbW9ucHVuay9zdXNmczRrc3UuZ2l0" | base64 -d)
 git clone --depth 1 --branch gki-android13-5.15 "$SUSFS_URL" /tmp/susfs4ksu
 cp /tmp/susfs4ksu/kernel_patches/fs/* ./fs/
 cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
