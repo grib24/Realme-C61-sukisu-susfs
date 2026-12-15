@@ -23,6 +23,7 @@ patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13
 
 # 2a. Фикс подключения susfs_def.h после #include "internal.h" в fs/namespace.c и fs/proc/task_mmu.c
 grep -q "susfs_def.h" fs/namespace.c || sed -i '/#include "internal.h"/a #include <linux/susfs_def.h>' fs/namespace.c
+grep -q "CL_COPY_MNT_NS" fs/namespace.c || sed -i '/#include <linux\/susfs_def.h>/a #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\nextern bool susfs_is_current_ksu_domain(void);\nextern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;\n#define CL_COPY_MNT_NS BIT(25)\n#endif' fs/namespace.c
 rm -f fs/namespace.c.rej
 
 sed -i '/#include <linux\/susfs_def.h>/d; /#include "internal.h"/a #include <linux/susfs_def.h>' fs/proc/task_mmu.c
