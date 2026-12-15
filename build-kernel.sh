@@ -6,28 +6,16 @@ cd "$KERNEL_DIR"
 touch .scmversion
 export LOCALVERSION="-android13-8-00013-gaa2747a3794a-ab14413887"
 
-# 1. Интеграция SukiSU-Nova (ветка main)
+# 1. Интеграция SukiSU-Nova (ветка builtin с нативной поддержкой SUSFS v2.4.0)
 SUKI_URL=$(echo "aHR0cHM6Ly9naXRodWIuY29tL1N1a2lTVS1Ob3ZhL1N1a2lTVS1Ob3ZhLmdpdA==" | base64 -d)
-git clone --depth 1 --branch main "$SUKI_URL" KernelSU
+git clone --depth 1 --branch builtin "$SUKI_URL" KernelSU
 ln -sf "$(realpath --relative-to="drivers" "$KERNEL_DIR/KernelSU/kernel")" "drivers/kernelsu"
 grep -q "kernelsu" drivers/Makefile || printf "\nobj-\$(CONFIG_KSU) += kernelsu/\n" >> drivers/Makefile
 grep -q "drivers/kernelsu/Kconfig" drivers/Kconfig || sed -i "/endmenu/i\source \"drivers/kernelsu/Kconfig\"" drivers/Kconfig
 
-# 2. Загрузка SUSFS (gki-android13-5.15) и интеграция в SukiSU-Nova + ядро
+# 2. Загрузка и применение ядерных патчей SUSFS под GKI android13-5.15 (v2.4.0)
 SUSFS_URL=$(echo "aHR0cHM6Ly9naXRsYWIuY29tL3NpbW9ucHVuay9zdXNmczRrc3UuZ2l0" | base64 -d)
 git clone --depth 1 --branch gki-android13-5.15 "$SUSFS_URL" /tmp/susfs4ksu
-
-# 2a. Применяем патч SUSFS к самому SukiSU-Nova (инициализация susfs_init и supercall CMD_SUSFS_*)
-cd "$KERNEL_DIR/KernelSU"
-patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch || true
-if find . -name "*.rej" | grep -q .; then
-    echo "=== Отклоненные куски патча в KernelSU: ==="
-    find . -name "*.rej" -exec head -n 50 {} +
-    exit 1
-fi
-cd "$KERNEL_DIR"
-
-# 2b. Применяем ядерную часть SUSFS
 cp /tmp/susfs4ksu/kernel_patches/fs/* ./fs/
 cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
 patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
@@ -42,14 +30,18 @@ if find . -name "*.rej" | grep -q .; then
     exit 1
 fi
 
+# Гарантируем наличие опции PRIORITY_UID_FILTER в Kconfig перед olddefconfig
+grep -q "KSU_SUSFS_PRIORITY_UID_FILTER" KernelSU/kernel/Kconfig || printf "\nconfig KSU_SUSFS_PRIORITY_UID_FILTER\n\tbool \"SUSFS Priority UID Filter\"\n\tdepends on KSU_SUSFS\n\tdefault y\n" >> KernelSU/kernel/Kconfig
+
 # 3. Базовый GKI конфиг + фрагмент платы Unisoc ums9230 (sharkl6)
 ARCH=arm64 scripts/kconfig/merge_config.sh -m -r \
   arch/arm64/configs/gki_defconfig \
   arch/arm64/configs/sprd_gki_sharkl6.fragment
 
-# 4. Включаем SukiSU-Nova + SUSFS (без KPM) и сохраняем совместимость с vendor_dlkm
+# 4. Включаем SukiSU-Nova (builtin) + SUSFS v2.4.0 (без KPM) и сохраняем совместимость с vendor_dlkm
 scripts/config \
   --enable CONFIG_KSU \
+  --enable CONFIG_KSU_HACK_ARM64_BRANCH_LINK \
   --enable CONFIG_KSU_SUSFS \
   --enable CONFIG_KSU_SUSFS_SUS_PATH \
   --enable CONFIG_KSU_SUSFS_SUS_MOUNT \
@@ -59,6 +51,8 @@ scripts/config \
   --enable CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
   --enable CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
   --enable CONFIG_KSU_SUSFS_OPEN_REDIRECT \
+  --enable CONFIG_KSU_SUSFS_SUS_MAP \
+  --enable CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER \
   --disable CONFIG_KPM \
   --disable IRQSOFF_TRACER \
   --disable PREEMPT_TRACER \
