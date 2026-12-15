@@ -22,11 +22,18 @@ cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
 patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
 
 # 2a. Фикс подключения susfs_def.h после #include "internal.h" в fs/namespace.c и fs/proc/task_mmu.c
-grep -q "susfs_def.h" fs/namespace.c || sed -i '/#include "internal.h"/a #include <linux/susfs_def.h>' fs/namespace.c
-grep -q "CL_COPY_MNT_NS" fs/namespace.c || sed -i '/#include <linux\/susfs_def.h>/a #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\nextern bool susfs_is_current_ksu_domain(void);\nextern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;\n#define CL_COPY_MNT_NS BIT(25)\n#endif' fs/namespace.c
-rm -f fs/namespace.c.rej
+python3 -c '
+ns = open("fs/namespace.c").read()
+if "CL_COPY_MNT_NS" not in ns:
+    ins = "#include \"internal.h\"\n#include <linux/susfs_def.h>\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\nextern bool susfs_is_current_ksu_domain(void);\nextern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;\n#define CL_COPY_MNT_NS BIT(25)\n#endif"
+    assert "#include \"internal.h\"" in ns
+    open("fs/namespace.c", "w").write(ns.replace("#include \"internal.h\"", ins, 1))
 
-sed -i '/#include <linux\/susfs_def.h>/d; /#include "internal.h"/a #include <linux/susfs_def.h>' fs/proc/task_mmu.c
+tm = open("fs/proc/task_mmu.c").read().replace("#include <linux/susfs_def.h>\n", "")
+assert "#include \"internal.h\"" in tm
+open("fs/proc/task_mmu.c", "w").write(tm.replace("#include \"internal.h\"", "#include \"internal.h\"\n#include <linux/susfs_def.h>", 1))
+'
+rm -f fs/namespace.c.rej
 
 if [ -n "$(find . -name '*.rej' -print -quit)" ]; then
     echo "=== Найдены непримененные патчи в ядре: ==="
