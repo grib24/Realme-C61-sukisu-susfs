@@ -9,7 +9,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Clean-up (slimhub)
         uses: rokibhasansagar/slimhub_actions@main
@@ -57,7 +57,7 @@ jobs:
           python3 /tmp/avbtool.py info_image --image "$GITHUB_WORKSPACE/output/boot-clean-kernel.img"
 
       - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         if: always()
         with:
           name: realme-c61-clean-kernel
