@@ -62,6 +62,8 @@ scripts/config \
   --disable TRIM_UNUSED_KSYMS
 
 make olddefconfig
+echo "=== Итоговые флаги KSU/SUSFS в .config: ==="
+grep -E "^CONFIG_KSU|^# CONFIG_KSU" .config || true
 
 # 5. Фикс pahole для BTF
 if [ -f "scripts/pahole-flags.sh" ]; then
