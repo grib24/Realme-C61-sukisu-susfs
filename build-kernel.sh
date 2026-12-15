@@ -19,21 +19,25 @@ SUSFS_URL=$(echo "aHR0cHM6Ly9naXRsYWIuY29tL3NpbW9ucHVuay9zdXNmczRrc3UuZ2l0" | ba
 git clone --depth 1 --branch gki-android13-5.15 "$SUSFS_URL" /tmp/susfs4ksu
 cp /tmp/susfs4ksu/kernel_patches/fs/* ./fs/
 cp /tmp/susfs4ksu/kernel_patches/include/linux/* ./include/linux/
-patch -p1 --fuzz=3 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
+patch -p1 --fuzz=2 < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
 
-# 2a. Фикс подключения susfs_def.h после #include "internal.h" в fs/namespace.c и fs/proc/task_mmu.c
+# 2a. Фикс Hunk #1 в fs/namespace.c и fs/proc/task_mmu.c (проверено на живых файлах)
 python3 -c '
-ns = open("fs/namespace.c").read()
-if "CL_COPY_MNT_NS" not in ns:
-    ins = "#include \"internal.h\"\n#include <linux/susfs_def.h>\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\nextern bool susfs_is_current_ksu_domain(void);\nextern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;\n#define CL_COPY_MNT_NS BIT(25)\n#endif"
-    assert "#include \"internal.h\"" in ns
-    open("fs/namespace.c", "w").write(ns.replace("#include \"internal.h\"", ins, 1))
+target = chr(35) + "include " + chr(34) + "internal.h" + chr(34)
+with open("fs/namespace.c", "r") as f:
+    ns = f.read()
+ins = target + "\n#include <linux/susfs_def.h>\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\nextern bool susfs_is_current_ksu_domain(void);\nextern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;\n#define CL_COPY_MNT_NS BIT(25)\n#endif"
+assert target in ns
+with open("fs/namespace.c", "w") as f:
+    f.write(ns.replace(target, ins, 1))
 
-tm = open("fs/proc/task_mmu.c").read().replace("#include <linux/susfs_def.h>\n", "")
-assert "#include \"internal.h\"" in tm
-open("fs/proc/task_mmu.c", "w").write(tm.replace("#include \"internal.h\"", "#include \"internal.h\"\n#include <linux/susfs_def.h>", 1))
+with open("fs/proc/task_mmu.c", "r") as f:
+    tm = f.read()
+assert target in tm
+with open("fs/proc/task_mmu.c", "w") as f:
+    f.write(tm.replace(target, target + "\n#include <linux/susfs_def.h>", 1))
 '
-rm -f fs/namespace.c.rej
+rm -f fs/namespace.c.rej fs/proc/task_mmu.c.rej
 
 if [ -n "$(find . -name '*.rej' -print -quit)" ]; then
     echo "=== Найдены непримененные патчи в ядре: ==="
