@@ -6,6 +6,8 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 350
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -66,3 +68,16 @@ jobs:
           path: |
             ${{ github.workspace }}/output/
             ${{ github.workspace }}/build.log
+
+      - name: Create GitHub Release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-${{ github.run_number }}
+          name: Realme C61 Kernel #${{ github.run_number }}
+          body: |
+            Автоматическая сборка ядра для Realme C61 (RMX3930 / Unisoc T612/T7225).
+            - SukiSU-Nova (builtin) + ADB Root
+            - SUSFS v2.4.0
+          files: |
+            ${{ github.workspace }}/output/boot-clean-kernel.img
