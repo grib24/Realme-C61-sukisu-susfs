@@ -1,4 +1,4 @@
-name: Build Clean Realme Kernel
+name: Build Realme C61 SukiSU-SUSFS Kernel
 on:
   workflow_dispatch:
 
