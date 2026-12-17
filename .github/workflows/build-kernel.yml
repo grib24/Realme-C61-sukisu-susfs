@@ -9,7 +9,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Clean-up (slimhub)
         uses: rokibhasansagar/slimhub_actions@main
@@ -59,7 +59,7 @@ jobs:
 
 
       - name: Upload Artifacts
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: realme-c61-clean-kernel
